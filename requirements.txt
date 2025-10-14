@@ -1,0 +1,7 @@
+Flask
+Flask-SocketIO
+eventlet
+google-generativeai
+moviepy
+python-dotenv
+SpeechRecognition

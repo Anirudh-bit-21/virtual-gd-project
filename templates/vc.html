@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HackOps — VC Room: {{ request.args.get('room', 'Default') }}</title>
+    
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/vc_styles.css') }}">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+</head>
+<body>
+    <canvas id="background-canvas"></canvas>
+    
+    <div class="vc-container">
+        <header class="vc-header">
+            <h1>Virtual GD: {{ request.args.get('room', 'Topic Title Placeholder') }}</h1>
+            <p id="room-id-display">Room ID: {{ request.args.get('room', 'Default') }}</p>
+            <p id="username-display" style="display:none;">{{ request.args.get('user', 'Guest') }}</p> 
+        </header>
+
+        <main class="vc-main-content">
+            <section class="video-grid" id="video-grid">
+                <div class="video-card local-user">
+                    <video id="localVideo" autoplay muted></video>
+                    <div class="user-label">You (Speaking)</div>
+                </div>
+            </section>
+            <aside class="right-panel">
+                <div class="ai-analysis-panel chat-panel" style="margin-bottom: 20px;">
+                    <h2>AI Summary & Analysis</h2>
+                    <div id="live-transcription" style="font-style: italic; color: #a0a0a0; padding: 5px; border-bottom: 1px solid #3b2c6d;">
+                        Live: Waiting for speech...
+                    </div>
+                    <div id="ai-panel" style="flex: 1; overflow-y: auto; padding: 10px 0;">
+                        The AI will generate a real-time summary of your discussion here.
+                    </div>
+                </div>
+                
+                <div class="chat-panel" style="flex: 1; min-height: 250px;">
+                    <h2>Room Chat</h2>
+                    <div class="chat-messages" id="chat-messages">
+                        <p class="system-message">**Welcome to the discussion!**</p>
+                    </div>
+                    <div class="chat-input-area">
+                        <input type="text" id="chat-input" placeholder="Type a message...">
+                        <button class="btn enter-room" id="send-chat-btn">Send</button>
+                    </div>
+                </div>
+            </aside>
+
+        </main>
+
+        <footer class="vc-controls">
+            <button class="btn control-btn active" id="mute-btn"><i class="fas fa-microphone"></i> Mute</button>
+            <button class="btn control-btn active" id="video-btn"><i class="fas fa-video"></i> Stop Video</button>
+            <button class="btn control-btn end-call" id="leave-btn">Leave Room</button>
+        </footer>
+    </div>
+    
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="{{ url_for('static', filename='js/background.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/vc_logic.js') }}"></script>
+
+</body>
+</html>

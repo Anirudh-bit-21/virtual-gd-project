@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HackOps — Virtual GD</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}"> 
+</head>
+<body>
+    <canvas id="background-canvas"></canvas>
+    <div class="container">
+        <div class="content-wrapper">
+            <header class="header">
+                <h1>HackOps — Virtual GD</h1>
+                <p>Join discussions, enhance communication, and level up your skills.</p>
+            </header>
+
+            <section class="room-actions">
+                <form id="join-room-form" action="{{ url_for('join_room_handler') }}" method="POST" 
+                      style="display:flex; gap: 10px; align-items: center; justify-content: center;">
+                    
+                    <input type="text" id="username-input" name="username" placeholder="Enter Your Name" required 
+                           class="btn" style="width: 200px; padding: 12px; height: auto;">
+                    
+                    <input type="text" id="roomid-input" name="roomid" placeholder="Room ID (e.g., 101)" required 
+                           class="btn" style="width: 200px; padding: 12px; height: auto;">
+
+                    <button type="submit" class="btn create-room">Join/Create Room</button>
+                </form>
+            </section>
+            <section class="main-menu">
+                <div class="menu-cards-grid">
+                    <div class="menu-card"><h3>GD Rooms</h3><p>Browse and join live group discussions.</p></div>
+                    <div class="menu-card"><h3>Topics & Ideas</h3><p>Explore a library of topics and generate new ideas.</p></div>
+                    <div class="menu-card"><h3>Scoring</h3><p>Understand the scoring criteria and improve your performance.</p></div>
+                    <div class="menu-card"><h3>Team Collaboration</h3><p>Discover tips and tools for effective teamwork.</p></div>
+                    <div class="menu-card"><h3>Performance Insights</h3><p>View detailed analytics and feedback on your past discussions.</p></div>
+                    <div class="menu-card"><h3>Resources</h3><p>Access study materials and guides for GD success.</p></div>
+                </div>
+            </section>
+            
+            <section class="faq-section">
+                <h2>Frequently Asked Questions</h2>
+                <div class="faq-item"><h3>How do I create a room?</h3><p>Enter a unique Room ID and your name above, then click 'Join/Create Room'.</p></div>
+                <div class="faq-item"><h3>What are the scoring criteria?</h3><p>Scoring is based on several factors including clarity of thought, relevance to the topic, communication skills, and teamwork. You can find a detailed breakdown in the "Scoring" section.</p></div>
+                <div class="faq-item"><h3>Can I get feedback on my performance?</h3><p>Yes! After each discussion, you can visit the "Performance Insights" section to view detailed analytics and personalized feedback on your participation.</p></div>
+            </section>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/background.js') }}"></script> 
+</body>
+</html>
