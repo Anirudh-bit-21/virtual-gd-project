@@ -13,12 +13,12 @@ load_dotenv()
 
 from flask import Flask, render_template, request, redirect, url_for
 from flask_socketio import SocketIO, emit, join_room, leave_room
-from google import genai
-from google.genai import types
-from speech_recognition import Recognizer, UnknownValueError, AudioFile
+import speech_recognition as sr  # Renamed for clarity
 import shutil
 
-# --- CONFIGURATION ---
+import google.generativeai as genai
+import imageio_ffmpeg
+
 app = Flask(__name__, static_url_path='/static', static_folder='static')
 socketio = SocketIO(app, cors_allowed_origins="*")
 
@@ -33,20 +33,36 @@ try:
     if not GEMINI_API_KEY:
         raise ValueError("GEMINI_API_KEY environment variable not found. Check your .env file.")
     
-    client = genai.Client(api_key=GEMINI_API_KEY)
-    print("Gemini Client initialized successfully.")
+    genai.configure(api_key=GEMINI_API_KEY)
+    
+    # --- MODIFIED: Define the system prompt here ---
+    SYSTEM_PROMPT = (
+        "You are an AI meeting assistant for a Group Discussion (GD) session. "
+        "Your tasks are to: 1. Maintain a running summary of all discussion points. "
+        "2. Identify the key speaker and the main topic of the moment. "
+        "3. Provide a concise, professional, updated summary based on the new input."
+    )
+    
+    # --- MODIFIED: Pass the system instruction when creating the model ---
+    gemini_model = genai.GenerativeModel(
+        model_name="gemini-1.5-flash",
+        system_instruction=SYSTEM_PROMPT
+    )
+    print("Gemini Model initialized successfully.")
 
 except Exception as e:
     print(f"Error initializing Gemini client: {e}")
-    client = None
+    gemini_model = None
 
-# Check for ffmpeg at startup and warn if missing
-ffmpeg_exe = shutil.which('ffmpeg') or shutil.which('ffmpeg.exe')
+# --- Check for ffmpeg using imageio_ffmpeg ---
+ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
 if not ffmpeg_exe:
-    print("WARNING: ffmpeg not found in PATH. Audio conversion will fail until ffmpeg is installed and on PATH.")
+    print("CRITICAL WARNING: imageio_ffmpeg could not provide ffmpeg. Audio conversion will fail.")
+else:
+    print(f"ffmpeg found successfully at: {ffmpeg_exe}")
 
 # Initialize the Speech Recognizer
-r = Recognizer()
+r = sr.Recognizer()
 
 # --- HELPER FUNCTIONS ---
 
@@ -55,20 +71,12 @@ def get_gemini_summary(room_id, new_speech_text):
     Sends the new speech text and the ongoing conversation history to Gemini
     to get an updated summary and analysis.
     """
-    if not client:
+    if not gemini_model:
         return "AI Service Offline: Gemini client failed to initialize."
     
     if room_id not in room_llm_state:
-        system_prompt = (
-            "You are an AI meeting assistant for a Group Discussion (GD) session. "
-            "Your tasks are to: 1. Maintain a running summary of all discussion points. "
-            "2. Identify the key speaker and the main topic of the moment. "
-            "3. Provide a concise, professional, updated summary based on the new input."
-        )
-        chat_session = client.chats.create(
-            model="gemini-2.5-flash",
-            system_instruction=system_prompt
-        )
+        # --- MODIFIED: Removed system_instruction from here. It's already in the model. ---
+        chat_session = gemini_model.start_chat(history=[])
         room_llm_state[room_id] = chat_session
 
     chat_session = room_llm_state[room_id]
@@ -159,30 +167,26 @@ def handle_audio_chunk(data):
     try:
         audio_bytes = base64.b64decode(data['audio'])
 
-        # Save the raw WebM/Opus data to a temporary file
         temp_webm = f"{uuid.uuid4()}.webm"
         temp_wav = f"{uuid.uuid4()}.wav"
 
         with open(temp_webm, "wb") as f:
             f.write(audio_bytes)
 
-        # Ensure ffmpeg is available
-        ffmpeg_exe = shutil.which('ffmpeg') or shutil.which('ffmpeg.exe')
+        ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
         if not ffmpeg_exe:
-            raise RuntimeError('ffmpeg is not installed or not found in PATH. Install ffmpeg to enable audio conversion.')
+            raise RuntimeError('ffmpeg is not installed. Please run "pip install imageio-ffmpeg".')
 
-        # Convert WebM/Opus (or other input) to 16kHz, mono PCM WAV which SpeechRecognition handles well
         cmd = [ffmpeg_exe, '-y', '-i', temp_webm, '-ar', '16000', '-ac', '1', '-f', 'wav', temp_wav]
 
         proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if proc.returncode != 0:
-            # include stderr for debugging
             raise RuntimeError(f'ffmpeg conversion failed: {proc.stderr.decode(errors="ignore")}')
 
         # Transcribe the converted WAV file
-        with AudioFile(temp_wav) as source:
+        with sr.AudioFile(temp_wav) as source:
             audio = r.record(source)
-            transcribed_text = r.recognize_google(audio)
+            transcribed_text = r.recognize_google(audio) # Uses Google's free speech recognition
 
         full_text = f"[{username}]: {transcribed_text}"
 
@@ -191,7 +195,7 @@ def handle_audio_chunk(data):
         llm_summary = get_gemini_summary(room, full_text)
         emit('ai_summary', {'summary': llm_summary}, room=room)
 
-    except UnknownValueError:
+    except sr.UnknownValueError:
         # Common when speech isn't clear or silent
         print(f"DEBUG: Speech not detected/understood from {username}.")
     except Exception as e:
@@ -207,10 +211,8 @@ def handle_audio_chunk(data):
 
 
 if __name__ == '__main__':
-    # Add a check to confirm the API key loaded before running the app
-    if client:
+    if gemini_model:
         print("Starting HackOps Virtual GD application...")
-        # CRITICAL: Ensure Python is run correctly from the terminal: `python app.py`
         socketio.run(app, debug=True)
     else:
         print("Application cannot start because the Gemini Client failed to initialize.")
